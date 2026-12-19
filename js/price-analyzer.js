@@ -15,11 +15,10 @@
  */
 function formatDateForAxis(date, unit) {
     // Для отладки - выводим в консоль, что получаем
-    console.log('formatDateForAxis called:', { 
-        inputDate: date, 
-        unit: unit,
-        originalMonth: date.getMonth(),
-        originalYear: date.getFullYear()
+    console.log('🟢 [formatDateForAxis] CALLED:', {
+        dateStr: date.toString(),
+        month: date.getMonth(),
+        unit: unit
     });
     
     const monthNames = {
@@ -205,108 +204,129 @@ class PriceAnalyzer {
      * Подготовка данных для линейного графика (ИСПРАВЛЕННАЯ ВЕРСИЯ)
      */
     prepareLineChartData(purchases, showNormalized = true) {
-        if (!purchases || purchases.length < 2) {
-            return null;
-        }
-        
-        const sorted = [...purchases].sort((a, b) => new Date(a.date) - new Date(b.date));
-        
-        // Определяем диапазон дат
-        const dates = sorted.map(p => new Date(p.date));
-        const minDate = new Date(Math.min(...dates));
-        const maxDate = new Date(Math.max(...dates));
-        const daysDiff = Math.ceil((maxDate - minDate) / (1000 * 60 * 60 * 24));
-        
-        // Форматируем метки для оси X
-        let labels = [];
-        let timeUnit = 'month';
-        
-        if (daysDiff <= 31) {
-            timeUnit = 'day';
-            labels = sorted.map(p => formatDateForAxis(new Date(p.date), 'day'));
-        } else if (daysDiff <= 90) {
-            timeUnit = 'week';
-            labels = sorted.map(p => formatDateForAxis(new Date(p.date), 'week'));
-        } else {
-            timeUnit = 'month';
-            labels = sorted.map(p => formatDateForAxis(new Date(p.date), 'month'));
-        }
-        
-        const data = sorted.map(p => 
-            showNormalized && p.normalized ? p.pricePerUnit : parseFloat(p.price)
-        );
-        
-        const unit = showNormalized && sorted[0].normalized 
-            ? sorted[0].normalizedUnit 
-            : sorted[0].originalUnit;
-        
-        const minValue = Math.min(...data);
-        const maxValue = Math.max(...data);
-        const range = maxValue - minValue;
-        const padding = range * 0.1;
-        
-        return {
-            labels: labels,
-            datasets: [{
-                label: `Цена, ₽/${unit}`,
-                data: data,
-                borderColor: '#3498db',
-                backgroundColor: 'rgba(52, 152, 219, 0.1)',
-                borderWidth: 2,
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                pointBackgroundColor: '#2980b9',
-                tension: 0.3,
-                fill: false
-            }],
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    x: {
-                        title: { display: true, text: 'Дата' },
-                        ticks: {
-                            maxRotation: 45,
-                            minRotation: 45,
-                            autoSkip: true,
-                            maxTicksLimit: 10
-                        }
-                    },
-                    y: {
-                        beginAtZero: false,
-                        min: Math.max(0, minValue - padding),
-                        max: maxValue + padding,
-                        ticks: {
-                            callback: function(value) {
-                                return ChartUtils.formatNumber(value, 0);
-                            }
-                        },
-                        title: {
-                            display: true,
-                            text: `Цена (₽/${unit})`
-                        }
-                    }
-                },
-                plugins: {
-                    tooltip: {
-                        callbacks: {
-                            title: function(context) {
-                                const purchase = sorted[context[0].dataIndex];
-                                if (purchase && purchase.date) {
-                                    const [year, month, day] = purchase.date.split('-');
-                                    return `${day}.${month}.${year}`;
-                                }
-                                return context[0].label;
-                            },
-                            label: function(context) {
-                                return `${context.dataset.label}: ${context.raw.toFixed(2)} ₽`;
-                            }
-                        }
-                    }
-                }
-            }
-        };
-    }
+		if (!purchases || purchases.length < 2) {
+			return null;
+		}
+		
+		const sorted = [...purchases].sort((a, b) => new Date(a.date) - new Date(b.date));
+		
+		// Определяем диапазон дат
+		const dates = sorted.map(p => new Date(p.date));
+		const minDate = new Date(Math.min(...dates));
+		const maxDate = new Date(Math.max(...dates));
+		const daysDiff = Math.ceil((maxDate - minDate) / (1000 * 60 * 60 * 24));
+		
+		// Определяем единицу времени
+		let timeUnit = 'month';
+		let timeFormat = 'MMM yyyy';
+		
+		if (daysDiff <= 31) {
+			timeUnit = 'day';
+			timeFormat = 'dd MMM';
+		} else if (daysDiff <= 90) {
+			timeUnit = 'week';
+			timeFormat = 'dd MMM';
+		} else {
+			timeUnit = 'month';
+			timeFormat = 'MMM yyyy';
+		}
+		
+		// Подготавливаем данные
+		const data = sorted.map(p => ({
+			x: new Date(p.date),
+			y: showNormalized && p.normalized ? p.pricePerUnit : parseFloat(p.price)
+		}));
+		
+		const unit = showNormalized && sorted[0].normalized 
+			? sorted[0].normalizedUnit 
+			: sorted[0].originalUnit;
+		
+		const minValue = Math.min(...data.map(d => d.y));
+		const maxValue = Math.max(...data.map(d => d.y));
+		const range = maxValue - minValue;
+		const padding = range * 0.1;
+		
+		console.log('[LineChart] Диапазон дат:', { 
+			minDate: minDate.toISOString(), 
+			maxDate: maxDate.toISOString(),
+			daysDiff: daysDiff,
+			timeUnit: timeUnit,
+			dataPoints: data.length
+		});
+		
+		return {
+			datasets: [{
+				label: `Цена, ₽/${unit}`,
+				data: data,
+				borderColor: '#3498db',
+				backgroundColor: 'rgba(52, 152, 219, 0.1)',
+				borderWidth: 2,
+				pointRadius: 4,
+				pointHoverRadius: 6,
+				pointBackgroundColor: '#2980b9',
+				tension: 0.3,
+				fill: false
+			}],
+			options: {
+				responsive: true,
+				maintainAspectRatio: false,
+				scales: {
+					x: {
+						type: 'time',
+						min: minDate,     // ← КЛЮЧЕВОЕ ДОБАВЛЕНИЕ
+						max: maxDate,     // ← КЛЮЧЕВОЕ ДОБАВЛЕНИЕ
+						time: {
+							unit: timeUnit,
+							displayFormats: {
+								day: 'dd MMM',
+								week: 'dd MMM',
+								month: 'MMM yyyy'
+							},
+							tooltipFormat: 'dd MMM yyyy'
+						},
+						title: { display: true, text: 'Дата' },
+						ticks: {
+							maxRotation: 45,
+							minRotation: 45,
+							autoSkip: true,
+							maxTicksLimit: 10
+						}
+					},
+					y: {
+						beginAtZero: false,
+						min: Math.max(0, minValue - padding),
+						max: maxValue + padding,
+						ticks: {
+							callback: function(value) {
+								return ChartUtils.formatNumber(value, 0);
+							}
+						},
+						title: {
+							display: true,
+							text: `Цена (₽/${unit})`
+						}
+					}
+				},
+				plugins: {
+					tooltip: {
+						callbacks: {
+							title: function(context) {
+								const rawDate = context[0].raw.x;
+								if (rawDate) {
+									const date = new Date(rawDate);
+									return date.toLocaleDateString('ru-RU');
+								}
+								return context[0].label;
+							},
+							label: function(context) {
+								return `${context.dataset.label}: ${context.raw.y.toFixed(2)} ₽`;
+							}
+						}
+					}
+				}
+			}
+		};
+	}
     
     /**
      * Подготовка данных для пузырьковой диаграммы (ИСПРАВЛЕННАЯ ВЕРСИЯ)
@@ -378,6 +398,15 @@ class PriceAnalyzer {
         const maxPrice = Math.max(...allPrices);
         const range = maxPrice - minPrice;
         const padding = range * 0.1;
+		
+		// ========== ЛОГИ РАЗМЕЩАЕМ ЗДЕСЬ (до return) ==========
+		console.log('🔵 [BubbleChart] timeUnit =', timeUnit);
+		console.log('🔵 [BubbleChart] formatDateForAxis will be used:', {
+			day: 'dd MMM yyyy',
+			week: 'dd MMM yyyy',
+			month: 'MMM yyyy'
+		});
+		// ======================================================
         
         return {
             datasets: Object.values(stores),
@@ -397,32 +426,32 @@ class PriceAnalyzer {
                         }
                     },
                     x: {
-                        type: 'time',
-                        time: {
-                            unit: timeUnit,
-                            displayFormats: {
-                                day: 'dd MMM yyyy',
-                                week: 'dd MMM yyyy',
-                                month: 'MMM yyyy'
-                            },
-                            tooltipFormat: 'dd MMM yyyy'
-                        },
-                        title: { display: true, text: 'Дата' },
-                        ticks: {
-                            maxRotation: 45,
-                            minRotation: 45,
-                            autoSkip: true,
-                            maxTicksLimit: 8,
-                            callback: function(value, index, values) {
-                                const date = new Date(value);
-                                if (isNaN(date.getTime())) {
-                                    console.log('Invalid date:', value);
-                                    return '';
-                                }
-                                return formatDateForAxis(date, timeUnit);
-                            }
-                        }
-                    }
+						type: 'time',
+						time: {
+							unit: timeUnit,
+							displayFormats: {
+								day: 'dd MMM yyyy',
+								week: 'dd MMM yyyy',
+								month: 'MMM yyyy'     // ТОЛЬКО ЭТУ СТРОКУ МЕНЯЕМ
+							},
+							tooltipFormat: 'dd MMM yyyy'
+						},
+						title: { display: true, text: 'Дата' },
+						ticks: {
+							maxRotation: 45,
+							minRotation: 45,
+							autoSkip: true,
+							maxTicksLimit: 8,
+							callback: function(value, index, values) {
+								const date = new Date(value);
+								if (isNaN(date.getTime())) return '';
+								// Можно оставить форматирование через formatDateForAxis, 
+								// но при displayFormats callback может не влиять на внешний вид.
+								// Лучше полностью положиться на displayFormats.
+								return formatDateForAxis(date, timeUnit);
+							}
+						}
+					}
                 },
                 plugins: {
                     tooltip: {

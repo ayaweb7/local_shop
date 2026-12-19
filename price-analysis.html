@@ -526,6 +526,15 @@
         
         // Анализ товара
         async function analyzeProduct() {
+			
+			// Проверка перед выполнением
+			if (!window.priceAnalyzer) {
+				console.error('priceAnalyzer не загружен!');
+				showMessage('Ошибка: система анализа не загружена. Обновите страницу.', 'error');
+				return;
+			}
+			console.log('priceAnalyzer загружен:', window.priceAnalyzer);
+			
 			const categoryId = document.getElementById('category-select').value;
 			const productName = document.getElementById('product-select').value;
 			const searchMode = document.getElementById('search-mode').value;
